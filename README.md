@@ -24,7 +24,7 @@ Resurrected Launcher installs, updates and starts Diablo II: Resurrected mods. I
 
 Download `Project-Resurrected_<version>_x64-setup.exe` from the [Releases page](https://github.com/synpoox/resurrected-launcher/releases/latest) and run it.
 
-Prefer no installer? `portable.zip` extracts to any folder and writes only inside its own `portable-data\` folder. Portable copies update manually: download a new zip and replace the files. Delete `portable.txt` to switch that copy to the normal per-user data folder.
+Prefer no installer? `Project Resurrected_<version>_x64-portable.zip` extracts to any folder and writes only inside its own `portable-data\` folder. Portable copies update manually: download a new zip and replace the files. Delete `portable.txt` to switch that copy to the normal per-user data folder.
 
 - The installer installs for your user only. It needs no administrator rights.
 - The installer needs an internet connection only if Microsoft WebView2 is missing from your PC.

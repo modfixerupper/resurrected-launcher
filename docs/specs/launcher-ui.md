@@ -173,7 +173,7 @@ The installer receives the running launcher's folder as `/D`, so a launcher that
 Portable mode also:
 
 - disables **Start with Windows** and explains why, and the backend refuses it;
-- replaces the launcher self-update rows with a **Portable build** row saying updates are manual (replace the folder with a newer `portable.zip`);
+- replaces the launcher self-update rows with a **Portable build** row saying updates are manual (replace the folder with a newer `Project Resurrected_<version>_x64-portable.zip`);
 - skips the first-close Windows notification (it registers an AppUserModelID). Closing with **Keep running in the tray** on still hides to the tray.
 
 The portable zip includes `portable.txt`, `README.txt`, the executable, the bundled `resources\` tree and the `native\` helper sources; deleting `portable.txt` returns the copy to normal per-user data.

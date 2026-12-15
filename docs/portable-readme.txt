@@ -8,7 +8,7 @@ write inside portable-data\ in this same folder:
   webview\ WebView2 profile
   temp\    temporary download and extraction files
 
-Updates are manual: download a newer portable.zip, quit the launcher, and replace
+Updates are manual: download a newer portable zip, quit the launcher, and replace
 the files in this folder. Your portable-data\ folder can stay.
 
 Microsoft WebView2 must be installed. Windows 10 and 11 normally include it; if

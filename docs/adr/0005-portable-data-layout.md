@@ -30,7 +30,7 @@ Portable mode also:
 - disables and refuses **Start with Windows**, because that writes a Run registry value;
 - disables the signed self-updater and shows a **Portable build** row saying updates are manual instead.
 
-`portable.txt` and the `portable-data` rules are included in the `portable.zip` release asset. The installed `setup.exe` does not create `portable.txt`.
+`portable.txt` and the `portable-data` rules are included in the `Project Resurrected_<version>_x64-portable.zip` release asset. The installed `setup.exe` does not create `portable.txt`.
 
 ## Consequences
 
