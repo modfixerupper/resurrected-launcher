@@ -1,0 +1,122 @@
+# Unsigned build for forks. The signed release workflow needs the
+# launcher-release signing secrets, which a fork does not have, so this builds
+# the same NSIS installer and portable.zip without updater signatures.
+# It never runs in the upstream repository and never publishes a release.
+name: Fork build (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - src/**
+      - src-tauri/**
+      - package.json
+      - package-lock.json
+      - vite.config.ts
+      - index.html
+      - tsconfig*.json
+      - .github/workflows/fork-build.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository != 'synpoox/resurrected-launcher'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Read the launcher version
+        id: version
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - run: rustup toolchain install
+        working-directory: src-tauri
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+          shared-key: fork-build
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # createUpdaterArtifacts is off so no signing key is needed. The build
+      # still includes the updater client, so a fork build can install a later
+      # signed upstream release the same way the normal build does.
+      - name: Build the unsigned NSIS installer
+        env:
+          VITE_SELF_UPDATE: '1'
+        run: |
+          npx tauri build --ci --config src-tauri/fork/tauri.fork.conf.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the installer
+        run: |
+          $dir = 'src-tauri/target/release/bundle/nsis'
+          $setup = @(Get-ChildItem $dir -Filter "*_${{ steps.version.outputs.version }}_x64-setup.exe")
+          if ($setup.Count -ne 1) {
+            Write-Output "::error::Expected one installer in $dir, found $($setup.Count)."
+            exit 1
+          }
+          $setup[0].FullName
+
+      # A portable build is the same executable with portable.txt beside it, so
+      # every write goes to portable-data\ and self-update stays manual. WebView2
+      # must already be present on the machine (Windows 10/11 normally has it).
+      - name: Build portable.zip
+        run: |
+          $release = 'src-tauri/target/release'
+          $exe = Join-Path $release 'resurrected-launcher.exe'
+          if (-not (Test-Path $exe)) { Write-Output "::error::Missing $exe."; exit 1 }
+          if (-not (Test-Path 'docs/portable-readme.txt')) {
+            Write-Output '::error::Missing docs/portable-readme.txt.'
+            exit 1
+          }
+          $stage = Join-Path $release 'portable'
+          if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -LiteralPath $exe -Destination $stage
+          Copy-Item -LiteralPath 'src-tauri/resources' -Destination $stage -Recurse
+          Copy-Item -LiteralPath 'src-tauri/native' -Destination $stage -Recurse
+          Set-Content -LiteralPath (Join-Path $stage 'portable.txt') -Value 'Portable mode: see README.txt. Delete this file to use the normal per-user data folders.' -Encoding ascii
+          Copy-Item -LiteralPath 'docs/portable-readme.txt' -Destination (Join-Path $stage 'README.txt')
+          $zip = Join-Path $release 'bundle/nsis/portable.zip'
+          if (Test-Path $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+          if (-not (Test-Path $zip)) { Write-Output '::error::portable.zip was not created.'; exit 1 }
+
+      - name: Write checksums
+        run: |
+          $dir = 'src-tauri/target/release/bundle/nsis'
+          $sums = Join-Path $dir 'SHA256SUMS.txt'
+          Get-ChildItem $dir -File |
+            Where-Object { $_.Name -like '*-setup.exe' -or $_.Name -eq 'portable.zip' } |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)" } |
+            Set-Content -LiteralPath $sums -Encoding ascii
+          Get-Content $sums
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: launcher-unsigned-${{ steps.version.outputs.version }}-${{ github.sha }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/nsis/portable.zip
+            src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
